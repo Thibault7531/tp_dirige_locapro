@@ -12,7 +12,7 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
 | 2 | MongoDB | lecture d'une fiche, 32 clients, p95 (ms) : 2.655| On observe que lors d'une forte charge, le temps de réponse de la base MongoDB augmente fortement. Cela peut être dû au fait que chaque lecture lit le document en entier et refait le travail de recherche dans la base.| Redis stocke toutes les informations dans la RAM et permet de trouver les valeurs très rapidement grâce à un mécanisme clé-valeur. De plus, les données dans Redis sont éphémères et ne sont valables pendant une période prédéfinie. Cela permet d'y stocker des données éffémères comme des paniers. |
 | 3 | Redis | durée d'affichage d'un tarif périmé (s), cache de 10 s : 10.0 <br/> un an d'historique en mémoire (Go) : 413 | On observe que même si Redis est très rapide pour l'accès aux données, on en paye le prix en espace mémoire qui peut facilement dépasser la quantité disponible sur le serveur. De plus, l'usage de Redis comme cache fait qu'une modification dans la base MongoDB n'apparait qu'une fois la clé dans Redis expirée. Si la machine Redis tombe, on se retrouve à utiliser MongoDB avec des temps de latence plus élevés. | Cassandra répartit les données automatiquement en fonction d'une clé de partition. De plus, si une machine Cassandra tombe, un log est gardé pour ne pas perdre les données et d'autres noeuds peuvent assurer le service. |
 | 4 | Cassandra | requête hors clé avec ALLOW FILTERING (ms) : 17.648| On observe qu'on ne peut pas faire des requêtes qui nécessitent de filtrer les données avec Cassandra. La manière dont les données sont stockées font que le temps de latence pour obtenir des données filtrées est largement supérieur à l'obtention de données sans filtre. | Neo4j est une base de données graphe. On stocke des relations entre des noeuds. Cela permet de faciliter la requête "les clients qui ont loué cet équipement ont aussi loué" car on accéder à tout les client qui ont loué un objet puis les autres produits loués directement sans avoir à faire de jointures |
-| 5 | Neo4j | | | |
+| 5 | Neo4j | équipements pour la terrasse introuvables par le nom : 337| On observe que même si Neo4j nous permet de trouver rapidement des recommandations suivant ce que d'autres utilisateurs ont loués, Neo4j ne permet pas de retrouver des produits en fonction de leur utilisation. Un mot de recherche doit figurer dans le nom du produit pour pouvoir être trouvé.| pgvector permet de faire des recherches sur la semantique des mots. Cela permet de trouver des produits sans connaitre leur nom.|
 | 6 | pgvector | | | |
 | 7 | Assemblage | | | |
 
@@ -21,7 +21,10 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
 ## Questions de l'étape 4
 
 - Avec N = 3, quels couples (R, W) garantissent de relire la dernière écriture ?
+Avec R + W > 3, on obtient les couples: (2, 2), (1, 3), (3, 1), etc...
+
 - Pourquoi `QUORUM` survit-il à la panne d'un nœud, et pas `ALL` ?
+QUORUM survit à la panne d'un noeud car il ne nécessite que la majorité des noeuds (2 dans notre cas) alors que ALL nécessite les 3 noeuds?
 
 ## Questions de l'étape 7
 
