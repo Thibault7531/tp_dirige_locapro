@@ -8,7 +8,7 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
 
 | Étape | Base | Mesure obtenue | Limite constatée | Pourquoi passer à la suivante |
 | --- | --- | --- | --- | --- |
-| 1 | PostgreSQL | | | |
+| 1 | PostgreSQL | recherche à 3 critères, EAV (ms) : 5.316 <br/> table large : cases vides (%) : 82.1 | On observe que lorsqu'on souhaite faire un catalogue de produit en SQL, on doit choisir entre avoir des tables avec beaucoup de case vides et avoir un temps de réponse élevé pour rechercher les différents attributs d'un produit | MongoDB range les données sous forme de documents qui permet de regrouper toutes les données au même endroit. Cela permet d'éviter les jointures coûteuses sans pour autant utiliser inutilement de l'espace mémoire. |
 | 2 | MongoDB | | | |
 | 3 | Redis | | | |
 | 4 | Cassandra | | | |
