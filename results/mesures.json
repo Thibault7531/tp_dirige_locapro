@@ -15,5 +15,14 @@
     "lecture d'une fiche, 16 clients, débit (par s)": 14122,
     "lecture d'une fiche, 32 clients, p95 (ms)": 2.655,
     "lecture d'une fiche, 32 clients, débit (par s)": 15201
+  },
+  "etape 3": {
+    "fiche depuis MongoDB, 16 clients, p95 (ms)": 0.836,
+    "fiche depuis le cache, 16 clients, p95 (ms)": 0.343,
+    "fiche depuis MongoDB, 16 clients, débit (par s)": 25540,
+    "fiche depuis le cache, 16 clients, débit (par s)": 64012,
+    "durée d'affichage d'un tarif périmé (s), cache de 10 s": 10.0,
+    "octets par événement dans Redis": 38,
+    "un an d'historique en mémoire (Go)": 413
   }
 }
