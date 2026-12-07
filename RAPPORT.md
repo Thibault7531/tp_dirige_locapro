@@ -9,7 +9,7 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
 | Étape | Base | Mesure obtenue | Limite constatée | Pourquoi passer à la suivante |
 | --- | --- | --- | --- | --- |
 | 1 | PostgreSQL | recherche à 3 critères, EAV (ms) : 5.316 <br/> table large : cases vides (%) : 82.1 | On observe que lorsqu'on souhaite faire un catalogue de produit en SQL, on doit choisir entre avoir des tables avec beaucoup de case vides et avoir un temps de réponse élevé pour rechercher les différents attributs d'un produit | MongoDB range les données sous forme de documents qui permet de regrouper toutes les données au même endroit. Cela permet d'éviter les jointures coûteuses sans pour autant utiliser inutilement de l'espace mémoire. |
-| 2 | MongoDB | | | |
+| 2 | MongoDB | lecture d'une fiche, 32 clients, p95 (ms) : 2.655| On observe que lors d'une forte charge, le temps de réponse de la base MongoDB augmente fortement. Cela peut être dû au fait que chaque lecture lit le document en entier et refait le travail de recherche dans la base.| Redis stocke toutes les informations dans la RAM et permet de trouver les valeurs très rapidement grâce à un mécanisme clé-valeur. De plus, les données dans Redis sont éphémères et ne sont valables pendant une période prédéfinie. Cela permet d'y stocker des données éffémères comme des paniers. |
 | 3 | Redis | | | |
 | 4 | Cassandra | | | |
 | 5 | Neo4j | | | |
