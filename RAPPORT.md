@@ -14,7 +14,7 @@ Pour chaque étape : la mesure obtenue (reprise de `results/mesures.json`), la l
 | 4 | Cassandra | requête hors clé avec ALLOW FILTERING (ms) : 17.648| On observe qu'on ne peut pas faire des requêtes qui nécessitent de filtrer les données avec Cassandra. La manière dont les données sont stockées font que le temps de latence pour obtenir des données filtrées est largement supérieur à l'obtention de données sans filtre. | Neo4j est une base de données graphe. On stocke des relations entre des noeuds. Cela permet de faciliter la requête "les clients qui ont loué cet équipement ont aussi loué" car on accéder à tout les client qui ont loué un objet puis les autres produits loués directement sans avoir à faire de jointures |
 | 5 | Neo4j | équipements pour la terrasse introuvables par le nom : 337| On observe que même si Neo4j nous permet de trouver rapidement des recommandations suivant ce que d'autres utilisateurs ont loués, Neo4j ne permet pas de retrouver des produits en fonction de leur utilisation. Un mot de recherche doit figurer dans le nom du produit pour pouvoir être trouvé.| pgvector permet de faire des recherches sur la semantique des mots. Cela permet de trouver des produits sans connaitre leur nom.|
 | 6 | pgvector | En recherche vectorielle pure, le MRR atteint 0,62 sur les mots-clés, 0,64 sur les intentions et 0,0 sur les références. En recherche par fusion, le MMR obtient 1,0 sur les mots-clés, 0,88 sur les intentions et 0,88 sur les références. | La recherche vectorielle n'est pas parfaite et ne permet pas de retrouver tout les produits qui correspondent à la recherche. | Aucune des bases de données ne répond à tout les besoins de la solution. Les différents types de données ainsi que les différentes requêtes faites sur ces données nécessitent d'utiliser plusieurs bases de données pour répondre au mieux au différents besoins.|
-| 7 | Assemblage | | | |
+| 7 | Assemblage | location fiable : incohérences avant rattrapage : 41 <br/> location fiable : incohérences après rattrapage : 0 <br/> rattrapage des événements en attente (ms) : 60.3| Lorsqu'on utilise plusieurs bases de données dans une même application, il faut faire attention à ce qu'elles soient synchronisés. Il faut constemment faire attention à ce que les données soient cohérentes entre toutes les bases. Si une base de données tombe en panne, alors il est possible que les données des autres bases de données soient incohérente.| L'architecture finale avec la notion de boite d'envoi permet de garantir que les bases de données seront cohérentes à terme. Cela signifie que même si une base tombe en panne, alors les données redeviendront cohérentes une fois la base de données de nouveau opérationnelle.|
 
 **Conditions de mesure** (machine, mémoire donnée à Docker, nombre de clients simultanés, autres programmes ouverts) :
 
@@ -29,9 +29,23 @@ QUORUM survit à la panne d'un noeud car il ne nécessite que la majorité des n
 ## Questions de l'étape 7
 
 - Pourquoi PostgreSQL passe-t-il en premier, et pourquoi l'événement est-il écrit dans la même transaction que la réservation ?
+
+PostgreSQL est utilisé comme source de vérité. Elle garde toutes les données sensible et on garantit que toutes les données dans cette bases sont correctes. L'événement est écrit dans la même transaction que la réservation car il doit avoir lieu que si la réservation est possible. Si la réservation est possible, alors les informations sont propagées sur toutes les bases. Si la réservation n'est pas possible, alors rien n'est fait.
+
 - Pendant la panne du graphe, que voit le client avec la location directe, et avec la location fiable ? Combien de désaccords restent dans chaque cas ?
+
+Avec la location directe, le client voit une erreur et sa réservation n'est pas prise en compte. Il devra refaire sa réservation une fois le graphe opérationnel.
+Avec la location fiable, la réservation est pris en compte et sera propagée à toutes les bases une fois que toutes les bases sont opérationnelles.
+
 - Qu'est-ce qui rend chaque effet de `propager()` rejouable ? Que se passerait-il sans cela ?
+
+Pour Redis, supprimer une clé est naturellement idempotent. Resupprimer une clé ne change rien. L'instruction zincrby n'étant pas idempotent, l'utilisation de sadd permet de savoir si une réservation était déjà prise en compte dans Redis.
+Pour Cassandra, l'insertion d'une ligne avec la même clé primaire qu'auparavant ne fait que remplacer cette ligne. L'opération est donc idempotente. Pour Neo4j, l'utilisation de MERGE permet de vérifier l'existance d'une même relation pour éviter les doublons.
+Sans tout cela, on risque que suivant le nombre d'essai pour mettre à jour les bases, les données changent et soient incorrectes.
+
 - Que garantit la boîte d'envoi, et que ne garantit-elle pas ? Pourquoi ne pas faire une seule transaction sur les quatre bases ?
+
+La boite d'envoi garantie que les bases de données seront cohérente au bon d'un certain temps (Quand toutes les bases sont accessibles). Elle ne garantit pas que les données sont cohérente en tout temps. Si, une des bases n'est pas accessible, les bases qui ont été mise à jour avant garderont les nouvelles données et celles mises à jour après n'auront pas les nouvelles données. Faire une seule transaction sur les quatre bases nécessite de pouvoir commit la transaction seulement si toutes les bases sont accessibles. Or, PostgreSQL, Redis, Cassandra et Neo4j ne possèdent pas de moyen unifié de faire une transaction. Il faudrait donc faire une transaction sur chaque base. Ce qui revient à faire un système de boite d'envoi.
 
 ## Architecture finale
 
