@@ -53,12 +53,15 @@ Une ligne par donnée de LocaPro.
 
 | Donnée | Base | Copies | Niveau de garantie | Mesure qui justifie ce choix |
 | --- | --- | --- | --- | --- |
-| Réservations et parc | | | | |
-| Catalogue des équipements | | | | |
-| Panier | | | | |
-| Cache des fiches, équipements les plus loués | | | | |
-| Historique de navigation | | | | |
-| Recommandations | | | | |
-| Recherche (mots et sens) | | | | |
+| Réservations et parc | PostgreSQL | 1 | Les transactions permettent de ne pas faire de surréservation et de garder des données cohérentes | locations confirmées (10 unités, 50 clients): 10 |
+| Catalogue des équipements | MongoDB| 3| Cohérence forte et lecture rapide| Aucune colonne Null dans un document contre 82,1% de colonne Null dans une base SQL. Lecture du document en une seule fois (2.094 ms pour 16 clients en simultanés) |
+| Panier | Redis| 1| Ephémère| Les opérations faites directement dans la RAM permettent des écritures fréquentes.|
+| Cache des fiches, équipements les plus loués | Redis| 1| Cohérence à terme (expiration + invalidation)| 0.836 ms pour lire une fiche produit dans MongoDB contre 0.343 ms pour Redis. |
+| Historique de navigation | Cassandra| 3| Cohérence réglable (ALL, QUORUM, ONE)| Cassandra est optimisé pour l'écriture rapide: 7311 événements par secondes. Permet de stocker une très grande quantité de données: 413 Go pour un an d'historique.|
+| Recommandations | Noe4j| 1| Cohérence à terme (MERGE)| Pour faire des recommandations à 3 sauts: 23.763 ms pour Neo4j contre 1184.929 ms pour une base SQL.|
+| Recherche (mots et sens) | PostgreSQL + pgvector | 1 | Transactions| La fusion RRF atteint un score de 1,0 (mots-clés), 0,88 (intentions) et 0,88 (références)|
+
 
 **Ce qui casserait d'abord avec cent fois plus d'utilisateurs, et pourquoi :**
+
+Avec cent fois plus d'utilisateurs, la base PostgreSQL pourrait être la première à casser. Cette base est utilisée comme seule source de vérité. Elle doit donc être utilisée dans beacoup d'actions sur l'application. L'utilisation de transactions qui verrouillent les données peut limiter la nombre d'accès possible surtout lors de charges importantes. De plus, si cette base ne fonctionne plus, alors aucune autre ne fonctionne et l'application est à l'arret. Pour résoudre ce problème, il pourrait être envisagé de déployer plusieurs copies dans des régions différentes pour traiter le traffic de régions majoritaires dans les requêtes.
